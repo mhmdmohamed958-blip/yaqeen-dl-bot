@@ -143,6 +143,24 @@ def upload(chat_id, path, as_audio=False, caption=None):
 
 
 URL_RE = re.compile(r"https?://\S+")
+ALLOWED_HOSTS = ("tiktok.com", "facebook.com", "fb.watch", "fb.me")
+UNSUPPORTED = {
+    "youtube.com": "يوتيوب مش مدعوم في البوت ده.",
+    "youtu.be": "يوتيوب مش مدعوم في البوت ده.",
+    "instagram.com": "انستجرام مش مدعوم حاليًا.",
+}
+
+
+def check_url(url):
+    """None when the link is supported, otherwise the message to show the user."""
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or "").lower()
+    for dom, msg in UNSUPPORTED.items():
+        if host == dom or host.endswith("." + dom):
+            return msg
+    if any(host == d or host.endswith("." + d) for d in ALLOWED_HOSTS):
+        return None
+    return "مش مدعوم حاليًا. البوت بينزّل من تيك توك وفيسبوك بس."
 
 
 def handle_message(msg):
@@ -154,8 +172,9 @@ def handle_message(msg):
         STATE["started"].setdefault(str(user_id), int(time.time()))
         save_state()
         if allowed(user_id):
-            send(chat_id, "ابعتلي لينك فيديو من تيك توك أو انستجرام أو فيسبوك، وهنزّله لك.\n"
-                          "لو عايز الصوت بس اكتب كلمة mp3 مع اللينك.")
+            send(chat_id, "ابعتلي لينك فيديو من تيك توك أو فيسبوك، وهنزّله لك.\n"
+                          "لو عايز الصوت بس اكتب كلمة mp3 مع اللينك.\n"
+                          "نزّل بس اللينكات اللي من حقك تنزّلها.")
         else:
             send(chat_id, GATE_TEXT, join_keyboard())
         return
@@ -169,6 +188,10 @@ def handle_message(msg):
         send(chat_id, "محتاج لينك فيديو. ابعت اللينك لوحده.")
         return
     url = m.group(0)
+    problem = check_url(url)
+    if problem:
+        send(chat_id, problem)
+        return
     audio_only = "mp3" in text.lower() or "صوت" in text
     send(chat_id, "بنزّل... استنى شوية ⏳")
     outdir = tempfile.mkdtemp(prefix="dl_")
